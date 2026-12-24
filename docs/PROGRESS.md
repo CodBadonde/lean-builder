@@ -46,6 +46,15 @@ metrics for management. Easy to see what needs doing."
 - Hide your name from colleagues. Delete your account or your whole company.
 - A demo company that can be viewed as any of its people.
 
+## Tested
+
+- All automatic tests pass (`flutter test`).
+- 0.2.0 was run on a simulated Android 11 phone: demo, To do, choosing a
+  gallery photo and sharing an idea all worked. The camera was not tried.
+- Known issue: on a stripped-down Android with no gallery app at all, choosing a
+  photo closed 0.1.0. The fault is raised inside the `image_picker` plugin.
+  Normal phones have a gallery, so this is low priority.
+
 ## Not built yet
 
 - The server: shared data between phones, sign-in, backup and encryption in
