@@ -4,7 +4,7 @@ Written 24 December 2026.
 
 ## Recommendation
 
-Build a phone app that turns shop-floor ideas into confirmed savings, and sell it to UK manufacturers with 10 to 250 staff at a flat price per site. UK first is an assumption, not a decision the project owner has stated.
+Build a phone app that turns shop-floor ideas into confirmed savings, and sell it to UK manufacturers with 10 to 250 staff at a flat price per site. The project owner confirmed on 24 December 2026 that the app starts in the UK.
 
 - **What wins the sale:** the manager can see money saved, confirmed by a named person. Reviewers of a rival, Rever, complain that [savings are hard to measure](https://www.capterra.co.uk/software/179177/rever).
 - **What keeps it used:** every idea gets a visible answer. In a [2020 US survey](https://www.automation.com/article/frontline-manufacturing-workers-digital-tools-lack) of 1,168 frontline manufacturing workers, 30% said management doesn’t act on their suggestions.
@@ -55,7 +55,7 @@ The iObeya price comes from LeanSuite, a competitor. LeanSuite’s Capterra page
 
 ## Pricing
 
-Charge per site by headcount, with everyone included, so no firm saves money by leaving staff out. These prices are a proposal to test, not a finding: no manufacturer has been asked yet.
+Charge per site by headcount, with everyone included, so no firm saves money by leaving staff out. The project owner is happy to test these prices. No manufacturer has been asked yet.
 
 | People on site | Monthly | Yearly (10 months’ price) |
 | --- | --- | --- |

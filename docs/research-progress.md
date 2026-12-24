@@ -11,9 +11,10 @@ Updated 24 December 2026. This file is for anyone picking up the work without th
 - Desk research on lean use, competitors, prices, gamification, UK data protection and prize rules.
 - A recommended feature order. Version 0.1.0 of the app covers its first five items, except joining by QR and sharing between phones; see [PROGRESS.md](PROGRESS.md) for the build status.
 
-## Not decided by the project owner yet
+## Decided by the project owner on 24 December 2026
 
-- UK first, the feature order and the proposed prices are recommendations.
+- Start in the UK.
+- Test the proposed prices: £79, £149 and £299 a month per site by headcount. They are still untested with customers.
 
 ## Not done
 
