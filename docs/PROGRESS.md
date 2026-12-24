@@ -1,0 +1,56 @@
+# Progress
+
+Last updated: 24 December 2026
+
+## Where we are
+
+Version 0.1.0 is the first test version of the Android app. It runs **on one
+phone with no server**. A company created on one phone cannot be joined from
+another, nothing is backed up, and it must not be used with real company or
+personal data yet.
+
+## Built in 0.1.0
+
+- Set up a company as its owner, or ask to join with an 8-character code.
+  Nobody gets in until a manager approves them. No work email is needed.
+- Three roles: owner, manager, employee.
+- Share an idea with a photo, a kind of waste and an optional saving estimate.
+- Managers approve with a person and due date, or decline with a required
+  reason. Ideas waiting for a reply show how long they have waited.
+- Start and finish work, with an after photo.
+- A manager checks each saving. Only checked savings count in the total.
+- Points, six levels, eight badges, thank-yous, a shared monthly goal and a
+  company engagement score. Individuals are not ranked, and points are private.
+- Hide your name from colleagues. Delete your account or your whole company.
+- A demo company that can be viewed as any of its people.
+
+## Not built yet
+
+- The server: shared data between phones, sign-in, backup and encryption in
+  transit. Photos and data on the phone rely on Android's own protection.
+- Password reset, notifications, QR joining, offline sync.
+- Subscriptions and the yearly prizes.
+- 5S audits, daily team board, 5 Whys, lean lessons.
+- An iPhone build. The code is shared, but it has not been built or tested.
+- Final art. See [ART.md](ART.md).
+
+## Decisions
+
+| Decision | Why |
+| --- | --- |
+| Flutter, not Godot | Godot is a game engine. This app is forms, lists, photos and secure sign-in, which Flutter handles directly, for Android, iPhone and web from one codebase. |
+| No ranking of individuals | The project's research advised shared goals and thank-yous over personal leaderboards. |
+| Engagement score uses shares, not totals | A company of 8 can compete with a company of 200. It is 40% people taking part, 30% ideas answered within a week and 30% approved ideas finished. **Draft, Conor to confirm before prizes are announced.** |
+| Time savings use 46 working weeks and an hourly cost each company sets | Simple enough to explain on the shop floor. The starting cost of 15 is only a stand-in. |
+| Public repository | Conor's choice on 24 December 2026. |
+
+## Next
+
+1. Conor tests 0.1.0 and reports what is confusing or missing.
+2. Build the server, so several phones share one company securely.
+3. 5S audits with photos and a score trend.
+4. Daily team board, then 5 Whys, then short lessons.
+
+Before the Play Store: settle the final app name and application ID (now
+`app.leanbuilder.lean`), offer account deletion on the web as well as in the
+app, and leave outside payment links out of the app.
