@@ -9,7 +9,7 @@ Updated 24 December 2026. This file is for anyone picking up the work without th
 ## Done
 
 - Desk research on lean use, competitors, prices, gamification, UK data protection and prize rules.
-- A recommended feature order. Version 0.1.0 of the app covers its first five items; see [PROGRESS.md](PROGRESS.md) for the build status.
+- A recommended feature order. Version 0.1.0 of the app covers its first five items, except joining by QR and sharing between phones; see [PROGRESS.md](PROGRESS.md) for the build status.
 
 ## Not decided by the project owner yet
 
@@ -24,4 +24,4 @@ Updated 24 December 2026. This file is for anyone picking up the work without th
 
 ## Next step
 
-Interview 8 to 10 manufacturers with the test app and price in hand, then run 2 or 3 pilots of 60 days.
+Interview 8 to 10 manufacturers with the test app and price in hand, then run 2 or 3 pilots of 60 days. Pilots need the server first, because version 0.1.0 works on one phone only.
