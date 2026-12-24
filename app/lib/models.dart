@@ -65,6 +65,7 @@ class Company {
     this.currency = '£',
     this.hourlyRate = 15,
     this.monthlyGoal = 5,
+    this.settingsChecked = false,
     List<String>? teams,
   }) : teams = teams ?? ['Production', 'Warehouse', 'Office'];
 
@@ -78,6 +79,9 @@ class Company {
 
   /// Shared target: improvements finished each month by the whole company.
   int monthlyGoal;
+
+  /// Whether someone has looked over the goal and labour cost we guessed.
+  bool settingsChecked;
   List<String> teams;
 
   Map<String, dynamic> toJson() => {
@@ -87,6 +91,7 @@ class Company {
     'currency': currency,
     'hourlyRate': hourlyRate,
     'monthlyGoal': monthlyGoal,
+    'settingsChecked': settingsChecked,
     'teams': teams,
   };
 
@@ -97,6 +102,7 @@ class Company {
     currency: j['currency'],
     hourlyRate: (j['hourlyRate'] as num).toDouble(),
     monthlyGoal: j['monthlyGoal'],
+    settingsChecked: j['settingsChecked'] ?? false,
     teams: List<String>.from(j['teams']),
   );
 }

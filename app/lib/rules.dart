@@ -72,9 +72,7 @@ class Award {
 List<Award> awardsFor(Person p, List<Idea> ideas, List<Thanks> thanks) {
   final mine = ideas.where((i) => i.authorId == p.id).toList();
   final finished = mine.where((i) => i.status == IdeaStatus.done).toList();
-  final delivered = ideas
-      .where((i) => i.assigneeId == p.id && i.status == IdeaStatus.done)
-      .length;
+  final delivered = ideas.where((i) => i.assigneeId == p.id && i.status == IdeaStatus.done).length;
   final saved = finished.fold<double>(0, (s, i) => s + (i.confirmed ?? 0));
   final helped = ideas
       .where((i) => i.authorId != p.id && i.comments.any((c) => c.personId == p.id))
@@ -83,15 +81,51 @@ List<Award> awardsFor(Person p, List<Idea> ideas, List<Thanks> thanks) {
     Award('first_idea', 'First spark', 'Share your first idea', mine.length, 1),
     Award('first_win', 'Made it happen', 'Have an idea finished', finished.length, 1),
     Award('doer', 'Safe hands', 'Finish 3 improvements assigned to you', delivered, 3),
-    Award('waste_hunter', 'Waste hunter', 'Spot 4 different kinds of waste',
-        mine.map((i) => i.waste).toSet().length, 4),
+    Award(
+      'waste_hunter',
+      'Waste hunter',
+      'Spot 4 different kinds of waste',
+      mine.map((i) => i.waste).toSet().length,
+      4,
+    ),
     Award('helper', 'Good colleague', 'Comment on 5 ideas from other people', helped, 5),
-    Award('thankful', 'Thank-you giver', 'Thank 3 different colleagues',
-        thanks.where((t) => t.fromId == p.id).map((t) => t.toId).toSet().length, 3),
+    Award(
+      'thankful',
+      'Thank-you giver',
+      'Thank 3 different colleagues',
+      thanks.where((t) => t.fromId == p.id).map((t) => t.toId).toSet().length,
+      3,
+    ),
     Award('saver', 'Thousand club', 'Reach 1,000 in confirmed savings', saved.floor(), 1000),
-    Award('photo', 'Before and after', 'Finish an idea with both photos',
-        finished.where((i) => i.photoBefore != null && i.photoAfter != null).length, 1),
+    Award(
+      'photo',
+      'Before and after',
+      'Finish an idea with both photos',
+      finished.where((i) => i.photoBefore != null && i.photoAfter != null).length,
+      1,
+    ),
   ];
+}
+
+/// Current members who shared, finished, commented or thanked in a period.
+Set<String> tookPart({
+  required List<Person> people,
+  required List<Idea> ideas,
+  required List<Thanks> thanks,
+  required DateTime from,
+  required DateTime to,
+}) {
+  bool within(DateTime? d) => d != null && d.isAfter(from) && !d.isAfter(to);
+  return <String>{
+    for (final i in ideas) ...[
+      if (within(i.createdAt)) i.authorId,
+      if (within(i.doneAt)) ?i.assigneeId,
+      for (final c in i.comments)
+        if (within(c.at)) c.personId,
+    ],
+    for (final t in thanks)
+      if (within(t.at)) t.fromId,
+  }.intersection(people.map((p) => p.id).toSet());
 }
 
 /// Company engagement, 0 to 100, over the last 90 days. Every part is a
@@ -113,25 +147,17 @@ Engagement engagementFor({
   required DateTime now,
 }) {
   final since = now.subtract(const Duration(days: 90));
-  final activeIds = people.map((p) => p.id).toSet();
   final recent = ideas.where((i) => i.createdAt.isAfter(since)).toList();
-  final tookPart = <String>{
-    for (final i in recent) i.authorId,
-    for (final i in ideas)
-      if (i.doneAt != null && i.doneAt!.isAfter(since)) ?i.assigneeId,
-    for (final i in ideas)
-      for (final c in i.comments)
-        if (c.at.isAfter(since)) c.personId,
-    for (final t in thanks)
-      if (t.at.isAfter(since)) t.fromId,
-  }.intersection(activeIds);
+  final active = tookPart(people: people, ideas: ideas, thanks: thanks, from: since, to: now);
 
   // Ideas still inside the reply window have not missed it yet.
   final due = recent
       .where((i) => i.firstReplyAt != null || now.difference(i.createdAt) > replyTarget)
       .toList();
   final inTime = due
-      .where((i) => i.firstReplyAt != null && i.firstReplyAt!.difference(i.createdAt) <= replyTarget)
+      .where(
+        (i) => i.firstReplyAt != null && i.firstReplyAt!.difference(i.createdAt) <= replyTarget,
+      )
       .length;
   final accepted = recent
       .where((i) => i.status != IdeaStatus.submitted && i.status != IdeaStatus.declined)
@@ -139,7 +165,7 @@ Engagement engagementFor({
   final done = accepted.where((i) => i.status == IdeaStatus.done).length;
   double share(int a, int b) => b == 0 ? 0 : a / b;
   return Engagement(
-    takingPart: share(tookPart.length, activeIds.length),
+    takingPart: share(active.length, people.length),
     replied: share(inTime, due.length),
     finished: share(done, accepted.length),
   );
@@ -167,4 +193,5 @@ String ago(DateTime at, DateTime now) {
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
 ];
+String monthName(DateTime d) => _months[d.month - 1];
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';

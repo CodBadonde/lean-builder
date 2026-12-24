@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AppColors {
   static const ink = Color(0xFF16211E);
   static const muted = Color(0xFF56625E);
-  static const concrete = Color(0xFFE8ECEA);
-  static const line = Color(0xFFCDD5D1);
+  static const concrete = Color(0xFFEFF2F1);
+  static const line = Color(0xFFD9DFDC);
   static const card = Colors.white;
   static const green = Color(0xFF0F5C46);
   static const greenTint = Color(0xFFDCEBE5);
@@ -16,6 +16,7 @@ abstract final class AppColors {
   static const blue = Color(0xFF1F5FA6);
   static const amber = Color(0xFF9A5B00);
   static const red = Color(0xFFB3261E);
+  static const redTint = Color(0xFFFBE9E7);
 }
 
 const displayFont = 'BarlowCondensed';
@@ -34,7 +35,7 @@ ThemeData buildTheme() {
     error: AppColors.red,
   );
   final base = ThemeData(colorScheme: scheme, fontFamily: 'Barlow');
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   const buttonText = TextStyle(fontFamily: 'Barlow', fontSize: 17, fontWeight: FontWeight.w600);
   TextStyle display(double size) => TextStyle(
     fontFamily: displayFont,
@@ -49,10 +50,22 @@ ThemeData buildTheme() {
       headlineLarge: display(38),
       headlineMedium: display(29),
       titleLarge: display(23),
-      titleMedium: base.textTheme.titleMedium!.copyWith(letterSpacing: 0, fontSize: 17, fontWeight: FontWeight.w600),
+      titleMedium: base.textTheme.titleMedium!.copyWith(
+        letterSpacing: 0,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+      ),
       bodyLarge: base.textTheme.bodyLarge!.copyWith(letterSpacing: 0, fontSize: 17, height: 1.35),
-      bodyMedium: base.textTheme.bodyMedium!.copyWith(letterSpacing: 0, fontSize: 15.5, height: 1.35),
-      bodySmall: base.textTheme.bodySmall!.copyWith(letterSpacing: 0, fontSize: 14, color: AppColors.muted),
+      bodyMedium: base.textTheme.bodyMedium!.copyWith(
+        letterSpacing: 0,
+        fontSize: 15.5,
+        height: 1.35,
+      ),
+      bodySmall: base.textTheme.bodySmall!.copyWith(
+        letterSpacing: 0,
+        fontSize: 14,
+        color: AppColors.muted,
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.concrete,
@@ -90,21 +103,11 @@ ThemeData buildTheme() {
       contentPadding: const EdgeInsets.all(16),
       helperMaxLines: 3,
       errorMaxLines: 3,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.muted),
       ),
-    ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: AppColors.ink,
-      behavior: SnackBarBehavior.floating,
-      contentTextStyle: TextStyle(fontFamily: 'Barlow', fontSize: 16, color: Colors.white),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: AppColors.tape,
-      surfaceTintColor: Colors.transparent,
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
   );

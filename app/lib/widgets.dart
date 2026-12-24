@@ -1,31 +1,103 @@
-import 'dart:typed_data';
+import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'metrics.dart';
 import 'models.dart';
 import 'photos.dart';
 import 'rules.dart';
 import 'screens/idea_detail.dart';
+import 'screens/me.dart';
 import 'store.dart';
 import 'theme.dart';
 
 /// Runs an action and shows a plain message if it is refused.
 Future<bool> attempt(BuildContext context, Future<void> Function() action, {String? done}) async {
-  final bar = ScaffoldMessenger.of(context);
+  final overlay = Overlay.of(context, rootOverlay: true);
   try {
     await action();
-    if (done != null) _say(bar, done);
+    if (done != null) _say(overlay, done);
     return true;
   } on LeanError catch (e) {
-    _say(bar, e.message);
+    _say(overlay, e.message, problem: true);
     return false;
   }
 }
 
-void _say(ScaffoldMessengerState bar, String text) => bar
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text)));
+OverlayEntry? _message;
+
+/// Messages drop in at the top, where neither the keyboard, a bottom sheet nor
+/// the main button can be in the way.
+void _say(OverlayState overlay, String text, {bool problem = false}) {
+  if (_message?.mounted ?? false) _message!.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _Message(
+      text: text,
+      problem: problem,
+      onGone: () {
+        if (entry.mounted) entry.remove();
+      },
+    ),
+  );
+  _message = entry;
+  overlay.insert(entry);
+}
+
+class _Message extends StatefulWidget {
+  const _Message({required this.text, required this.problem, required this.onGone});
+  final String text;
+  final bool problem;
+  final VoidCallback onGone;
+
+  @override
+  State<_Message> createState() => _MessageState();
+}
+
+class _MessageState extends State<_Message> with SingleTickerProviderStateMixin {
+  late final _time = AnimationController(vsync: this, duration: const Duration(seconds: 4))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) widget.onGone();
+    })
+    ..forward();
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 12,
+    right: 12,
+    top: MediaQuery.paddingOf(context).top + 8,
+    child: FadeTransition(
+      opacity: TweenSequence([
+        TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 5),
+        TweenSequenceItem(tween: ConstantTween(1.0), weight: 88),
+        TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 7),
+      ]).animate(_time),
+      child: Semantics(
+        liveRegion: true,
+        child: Material(
+          color: widget.problem ? AppColors.red : AppColors.ink,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: widget.onGone,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(widget.text, style: const TextStyle(color: Colors.white, fontSize: 16.5)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 void openPage(BuildContext context, Widget page) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -40,10 +112,7 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: color ?? AppColors.card,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side: color == null ? const BorderSide(color: AppColors.line) : BorderSide.none,
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -188,8 +257,11 @@ class SavingsCounter extends StatelessWidget {
 }
 
 class StatusTag extends StatelessWidget {
-  const StatusTag(this.status, {super.key});
+  const StatusTag(this.status, {super.key, this.late = false});
   final IdeaStatus status;
+  final bool late;
+
+  Color get _color => late ? AppColors.red : status.color;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -198,13 +270,13 @@ class StatusTag extends StatelessWidget {
       Container(
         width: 11,
         height: 11,
-        decoration: BoxDecoration(color: status.color, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: _color, shape: BoxShape.circle),
       ),
       const SizedBox(width: 6),
       Flexible(
         child: Text(
-          status.label,
-          style: TextStyle(color: status.color, fontWeight: FontWeight.w700, fontSize: 15),
+          late ? '${status.label}, late' : status.label,
+          style: TextStyle(color: _color, fontWeight: FontWeight.w700, fontSize: 15),
         ),
       ),
     ],
@@ -233,18 +305,86 @@ class PersonAvatar extends StatelessWidget {
   );
 }
 
+/// Screen title with the way into your own profile, the same on every tab.
+class PageHeader extends StatelessWidget {
+  const PageHeader(this.title, {super.key, this.subtitle});
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(header: true, child: Text(title, style: text.headlineLarge)),
+                if (subtitle != null)
+                  Text(subtitle!, style: text.bodyLarge!.copyWith(color: AppColors.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            tooltip: 'My profile',
+            padding: EdgeInsets.zero,
+            onPressed: () => openPage(context, const MeScreen()),
+            icon: PersonAvatar(Lean.of(context).me!, size: 48),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Four short bars: shared, approved, under way, done.
+class IdeaTrack extends StatelessWidget {
+  const IdeaTrack(this.status, {super.key});
+  final IdeaStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final reached = switch (status) {
+      IdeaStatus.submitted => 1,
+      IdeaStatus.approved => 2,
+      IdeaStatus.inProgress => 3,
+      IdeaStatus.done => 4,
+      IdeaStatus.declined => 0,
+    };
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var n = 1; n <= 4; n++)
+            Expanded(
+              child: Container(
+                height: 5,
+                margin: EdgeInsets.only(right: n == 4 ? 0 : 4),
+                decoration: BoxDecoration(
+                  color: n <= reached ? status.color : AppColors.line,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class IdeaCard extends StatelessWidget {
-  const IdeaCard(this.idea, {super.key, this.showWait = false});
+  const IdeaCard(this.idea, {super.key});
   final Idea idea;
-  final bool showWait;
 
   @override
   Widget build(BuildContext context) {
     final store = Lean.of(context);
     final text = Theme.of(context).textTheme;
-    final waited = store.now().difference(idea.createdAt);
-    final late = waited > replyTarget;
     final saving = idea.confirmed ?? idea.estimate;
+    final late = isOverdue(idea, store.now()) || isReplyLate(idea, store.now());
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Panel(
@@ -252,37 +392,25 @@ class IdeaCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              idea.problem,
+              style: text.titleMedium,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            IdeaTrack(idea.status),
+            const SizedBox(height: 10),
             Row(
               children: [
-                if (showWait)
-                  Expanded(
-                    child: Text(
-                      waited.inDays == 0
-                          ? 'Shared today'
-                          : 'Waiting ${waited.inDays} ${waited.inDays == 1 ? 'day' : 'days'}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: late ? AppColors.red : AppColors.blue,
-                      ),
-                    ),
-                  )
-                else
-                  Expanded(child: StatusTag(idea.status)),
+                Expanded(child: StatusTag(idea.status, late: late)),
                 if (saving > 0)
                   Text(
                     '${idea.confirmed == null ? 'about ' : ''}'
                     '${money(saving, store.company.currency)}',
-                    style: text.titleMedium,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
                   ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(idea.problem, style: text.titleMedium, maxLines: 3, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 8),
-            Text(
-              '${store.displayName(idea.authorId)} · ${idea.waste.label} · '
-              '${ago(idea.createdAt, store.now())}',
-              style: text.bodySmall,
             ),
           ],
         ),
@@ -345,13 +473,15 @@ class PhotoField extends StatelessWidget {
   final ValueChanged<Uint8List?> onChanged;
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
-    final bar = ScaffoldMessenger.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
     try {
       final f = await ImagePicker().pickImage(source: source, maxWidth: 1280, imageQuality: 70);
       if (f != null) onChanged(await f.readAsBytes());
     } on Exception {
-      bar.showSnackBar(
-        const SnackBar(content: Text('The photo could not be opened. Try again or carry on without it.')),
+      _say(
+        overlay,
+        'The photo could not be opened. Try again or carry on without it.',
+        problem: true,
       );
     }
   }
@@ -440,26 +570,29 @@ class _ActionButtonState extends State<ActionButton> {
 }
 
 /// Bottom sheet that stays above the keyboard and scrolls when needed.
-Future<T?> openSheet<T>(BuildContext context, String title, List<Widget> Function(BuildContext) build) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.concrete,
-      builder: (context) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 16),
-            ...build(context),
-          ],
-        ),
-      ),
-    );
+Future<T?> openSheet<T>(
+  BuildContext context,
+  String title,
+  List<Widget> Function(BuildContext) build,
+) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  backgroundColor: AppColors.concrete,
+  builder: (context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 16),
+        ...build(context),
+      ],
+    ),
+  ),
+);
 
 Future<bool> confirm(BuildContext context, String title, String body, String action) async =>
     await showDialog<bool>(
@@ -482,4 +615,167 @@ Future<bool> confirm(BuildContext context, String title, String body, String act
 double? parseNumber(String s) {
   final v = double.tryParse(s.trim().replaceAll(',', ''));
   return v != null && v.isFinite && v >= 0 ? v : null;
+}
+
+/// Runs an action, then marks it with a full-screen moment. New badges earned
+/// along the way are shown too.
+Future<bool> celebrate(
+  BuildContext context,
+  Future<void> Function() action, {
+  required String title,
+  required String body,
+}) async {
+  final store = Lean.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
+  Set<String> earned() => {
+    for (final a in store.myAwards)
+      if (a.earned) a.name,
+  };
+  final before = earned();
+  if (!await attempt(context, action)) return false;
+  final fresh = earned().difference(before);
+  HapticFeedback.mediumImpact();
+  // Let the caller close its own page first, so the moment sits on top.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    navigator.push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierDismissible: true,
+        barrierLabel: 'Close',
+        transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+        pageBuilder: (_, _, _) => _Celebration(title: title, body: body, badges: fresh.toList()),
+      ),
+    );
+  });
+  return true;
+}
+
+class _Celebration extends StatefulWidget {
+  const _Celebration({required this.title, required this.body, required this.badges});
+  final String title;
+  final String body;
+  final List<String> badges;
+
+  @override
+  State<_Celebration> createState() => _CelebrationState();
+}
+
+class _CelebrationState extends State<_Celebration> with SingleTickerProviderStateMixin {
+  late final _fall = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) && _fall.isDismissed) _fall.forward();
+  }
+
+  @override
+  void dispose() {
+    _fall.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.green,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(child: CustomPaint(painter: _ConfettiPainter(_fall))),
+        SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontFamily: displayFont,
+                      fontSize: 52,
+                      height: 1.02,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.tape,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    widget.body,
+                    style: const TextStyle(fontSize: 19, height: 1.35, color: Colors.white),
+                  ),
+                  for (final b in widget.badges)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 20),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(
+                            radius: 26,
+                            backgroundColor: AppColors.tape,
+                            foregroundColor: AppColors.ink,
+                            child: Icon(Icons.military_tech, size: 30),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              'New badge: $b',
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 36),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.tape,
+                      foregroundColor: AppColors.ink,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Carry on'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ConfettiPainter extends CustomPainter {
+  _ConfettiPainter(this.time) : super(repaint: time);
+  final Animation<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (time.value == 0 || time.value == 1) return;
+    final r = Random(7);
+    for (var i = 0; i < 60; i++) {
+      final x = r.nextDouble() * size.width;
+      final start = -r.nextDouble() * size.height * 0.8;
+      final speed = 1.5 + r.nextDouble();
+      final y = start + time.value * size.height * speed;
+      final spin = r.nextDouble() * 6 + time.value * 9;
+      final colour = [
+        const Color(0xFFD9A000),
+        const Color(0xFF2E8266),
+        const Color(0xFF4FA383),
+      ][i % 3];
+      canvas
+        ..save()
+        ..translate(x + sin(spin) * 14, y)
+        ..rotate(spin)
+        ..drawRect(const Rect.fromLTWH(-5, -9, 10, 18), Paint()..color = colour)
+        ..restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConfettiPainter old) => false;
 }

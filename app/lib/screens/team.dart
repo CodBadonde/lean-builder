@@ -22,8 +22,7 @@ class TeamTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Text('Team', style: text.headlineLarge),
-        const SizedBox(height: 16),
+        const PageHeader('Team'),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,23 +45,6 @@ class TeamTab extends StatelessWidget {
             ],
           ),
         ),
-        const SectionTitle('Finished this month'),
-        Panel(
-          child: Column(
-            children: [
-              for (final t in store.company.teams)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(t, style: text.titleMedium)),
-                      Text('${store.finishedThisMonth(t)}', style: text.titleLarge),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
         const SectionTitle('Thank-yous'),
         FilledButton.icon(
           onPressed: others.isEmpty
@@ -73,9 +55,11 @@ class TeamTab extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (store.thanks.isEmpty)
-          EmptyNote(others.isEmpty
-              ? 'Once colleagues join, you can thank them here.'
-              : 'No thank-yous yet. Start with someone who helped you this week.'),
+          EmptyNote(
+            others.isEmpty
+                ? 'Once colleagues join, you can thank them here.'
+                : 'No thank-yous yet. Start with someone who helped you this week.',
+          ),
         for (final t in store.thanks.take(30))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

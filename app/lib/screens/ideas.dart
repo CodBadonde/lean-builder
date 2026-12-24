@@ -1,51 +1,93 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../metrics.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
 
+enum IdeaFilter {
+  all('All'),
+  mine('Mine'),
+  late('Late'),
+  submitted('New'),
+  approved('Approved'),
+  inProgress('In progress'),
+  done('Done'),
+  declined('Not this time');
+
+  const IdeaFilter(this.label);
+  final String label;
+
+  static IdeaFilter forStatus(IdeaStatus? s) => s == null ? late : values.byName(s.name);
+
+  bool matches(Idea i, LeanStore store) => switch (this) {
+    all => true,
+    mine => i.authorId == store.me!.id || i.assigneeId == store.me!.id,
+    late => isReplyLate(i, store.now()) || isOverdue(i, store.now()),
+    _ => i.status.name == name,
+  };
+}
+
 class IdeasTab extends StatefulWidget {
-  const IdeasTab({super.key});
+  const IdeasTab({super.key, required this.filter, required this.onFilter});
+  final IdeaFilter filter;
+  final ValueChanged<IdeaFilter> onFilter;
   @override
   State<IdeasTab> createState() => _IdeasTabState();
 }
 
 class _IdeasTabState extends State<IdeasTab> {
-  IdeaStatus? _filter;
+  String _words = '';
 
   @override
   Widget build(BuildContext context) {
-    final all = Lean.of(context).ideas;
-    final shown = all.where((i) => _filter == null || i.status == _filter).toList();
+    final store = Lean.of(context);
+    final all = store.ideas;
+    final words = _words.trim().toLowerCase();
+    final shown = all
+        .where(
+          (i) =>
+              widget.filter.matches(i, store) &&
+              (words.isEmpty ||
+                  '${i.problem} ${i.fix} ${i.waste.label}'.toLowerCase().contains(words)),
+        )
+        .toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        Text('Ideas', style: Theme.of(context).textTheme.headlineLarge),
+        const PageHeader('Ideas'),
+        TextField(
+          onChanged: (v) => setState(() => _words = v),
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(
+            hintText: 'Search ideas',
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final s in [null, ...IdeaStatus.values])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      s == null
-                          ? 'All ${all.length}'
-                          : '${s.label} ${all.where((i) => i.status == s).length}',
+              for (final f in IdeaFilter.values)
+                if (f == IdeaFilter.all ||
+                    f == widget.filter ||
+                    all.any((i) => f.matches(i, store)))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('${f.label} ${all.where((i) => f.matches(i, store)).length}'),
+                      selected: widget.filter == f,
+                      showCheckmark: false,
+                      onSelected: (_) => widget.onFilter(f),
                     ),
-                    selected: _filter == s,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _filter = s),
                   ),
-                ),
             ],
           ),
         ),
         const SizedBox(height: 12),
         if (shown.isEmpty)
-          EmptyNote(all.isEmpty ? 'No ideas yet. Share the first one.' : 'No ideas here right now.'),
+          EmptyNote(all.isEmpty ? 'No ideas yet. Share the first one.' : 'No ideas match.'),
         for (final i in shown) IdeaCard(i),
       ],
     );

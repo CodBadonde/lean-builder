@@ -4,10 +4,32 @@ Last updated: 24 December 2026
 
 ## Where we are
 
-Version 0.1.0 is the first test version of the Android app. It runs **on one
+Version 0.2.0 is the current test version of the Android app. It runs **on one
 phone with no server**. A company created on one phone cannot be joined from
 another, nothing is backed up, and it must not be used with real company or
 personal data yet.
+
+## New in 0.2.0
+
+Conor's feedback on 0.1.0 was "make it epic. Super clean, easy to navigate,
+metrics for management. Easy to see what needs doing."
+
+- **To do** is now the first screen. It puts the most pressing thing first,
+  with one button, then the rest in order. Late things are red. Managers see
+  replies, overdue jobs, join requests and savings to check. Staff see their
+  own jobs.
+- **Results** shows savings by month to everyone. Owners and managers also get
+  savings, finished improvements, ideas shared, reply time, people taking part
+  and late work for 30 days, 90 days or 12 months, each against the period
+  before, plus where ideas are now, kinds of waste, and teams. A summary can be
+  copied into an email.
+- Four tabs with sharing an idea always in the middle. Your profile is at the
+  top right of every tab.
+- Sharing an idea is three short steps.
+- Ideas can be searched and filtered, and each shows how far it has got.
+- Finishing, sharing and confirming a saving get a full-screen moment, with any
+  new badge.
+- Messages appear at the top, clear of the keyboard and buttons.
 
 ## Built in 0.1.0
 
@@ -46,7 +68,7 @@ personal data yet.
 
 ## Next
 
-1. Conor tests 0.1.0 and reports what is confusing or missing.
+1. Conor tests 0.2.0 and reports what is confusing or missing.
 2. Build the server, so several phones share one company securely.
 3. 5S audits with photos and a score trend.
 4. Daily team board, then 5 Whys, then short lessons.

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'demo_data.dart';
+import 'metrics.dart';
 import 'models.dart';
 import 'passwords.dart';
 import 'photos.dart';
@@ -27,6 +28,9 @@ class LeanStore extends ChangeNotifier {
 
   static const _key = 'lean_state_v1';
   static const demoCompanyId = 'demo';
+
+  /// Raise this when the demo content changes, so testers get the new one.
+  static const demoVersion = 2;
 
   final DateTime Function() now;
   final _random = Random.secure();
@@ -61,16 +65,17 @@ class LeanStore extends ChangeNotifier {
       ideas.where((i) => i.status == IdeaStatus.submitted).toList().reversed.toList();
 
   List<Idea> get awaitingSavingCheck => ideas
-      .where((i) =>
-          i.status == IdeaStatus.done && i.savingKind != SavingKind.none && i.confirmed == null)
+      .where(
+        (i) =>
+            i.status == IdeaStatus.done && i.savingKind != SavingKind.none && i.confirmed == null,
+      )
       .toList();
 
   List<Thanks> get thanks =>
       _thanks.where((t) => t.companyId == me!.companyId).toList()
         ..sort((a, b) => b.at.compareTo(a.at));
 
-  Idea idea(String id) =>
-      _ideas.firstWhere((i) => i.id == id && i.companyId == me!.companyId);
+  Idea idea(String id) => _ideas.firstWhere((i) => i.id == id && i.companyId == me!.companyId);
 
   Person? person(String? id) => _colleagues.where((p) => p.id == id).firstOrNull;
 
@@ -88,13 +93,15 @@ class LeanStore extends ChangeNotifier {
   int get myTotal => myPoints.fold(0, (s, e) => s + e.points);
   List<Award> get myAwards => awardsFor(me!, ideas, thanks);
 
-  double get confirmedSavings => _yearSum(ideas.where((i) => i.status == IdeaStatus.done),
-      (i) => i.confirmed ?? 0);
+  double get confirmedSavings =>
+      _yearSum(ideas.where((i) => i.status == IdeaStatus.done), (i) => i.confirmed ?? 0);
   double get expectedSavings => ideas
-      .where((i) =>
-          i.confirmed == null &&
-          i.status != IdeaStatus.submitted &&
-          i.status != IdeaStatus.declined)
+      .where(
+        (i) =>
+            i.confirmed == null &&
+            i.status != IdeaStatus.submitted &&
+            i.status != IdeaStatus.declined,
+      )
       .fold(0, (s, i) => s + i.estimate);
 
   double _yearSum(Iterable<Idea> list, double Function(Idea) f) {
@@ -105,16 +112,59 @@ class LeanStore extends ChangeNotifier {
   int finishedThisMonth([String? team]) {
     final n = now();
     return ideas
-        .where((i) =>
-            i.status == IdeaStatus.done &&
-            i.doneAt!.year == n.year &&
-            i.doneAt!.month == n.month &&
-            (team == null || person(i.authorId)?.team == team))
+        .where(
+          (i) =>
+              i.status == IdeaStatus.done &&
+              i.doneAt!.year == n.year &&
+              i.doneAt!.month == n.month &&
+              (team == null || person(i.authorId)?.team == team),
+        )
         .length;
   }
 
   Engagement get engagement =>
       engagementFor(people: people, ideas: ideas, thanks: thanks, now: now());
+
+  PeriodStats stats(DateTime from, DateTime to) =>
+      statsFor(people: people, ideas: ideas, thanks: thanks, from: from, to: to);
+
+  /// Everything the signed-in person should act on, most pressing first.
+  List<Task> get tasks {
+    final n = now();
+    final manages = me!.role.canManage;
+    final all = <Task>[
+      for (final i in ideas)
+        if (i.assigneeId == _meId &&
+            (i.status == IdeaStatus.approved || i.status == IdeaStatus.inProgress))
+          Task(
+            TaskKind.work,
+            idea: i,
+            late: isOverdue(i, n),
+            sortBy: i.due ?? n.add(const Duration(days: 365)),
+          ),
+      if (manages) ...[
+        for (final i in awaitingReply)
+          Task(
+            TaskKind.reply,
+            idea: i,
+            late: isReplyLate(i, n),
+            sortBy: i.createdAt.add(replyTarget),
+          ),
+        for (final i in ideas)
+          if (i.assigneeId != _meId && isOverdue(i, n))
+            Task(TaskKind.chase, idea: i, late: true, sortBy: i.due!),
+        for (final p in pendingPeople) Task(TaskKind.join, person: p, sortBy: n),
+        for (final i in awaitingSavingCheck)
+          Task(TaskKind.saving, idea: i, sortBy: i.doneAt!.add(replyTarget)),
+        if (people.length == 1 && pendingPeople.isEmpty) Task(TaskKind.invite, sortBy: n),
+        if (!company.settingsChecked)
+          Task(TaskKind.settings, sortBy: n.add(const Duration(days: 400))),
+      ],
+      if (!ideas.any((i) => i.authorId == _meId))
+        Task(TaskKind.firstIdea, sortBy: n.add(const Duration(days: 380))),
+    ];
+    return all..sort((a, b) => a.late == b.late ? a.sortBy.compareTo(b.sortBy) : (a.late ? -1 : 1));
+  }
 
   // ---- Accounts ----
 
@@ -166,8 +216,15 @@ class LeanStore extends ChangeNotifier {
     if (companyName.trim().isEmpty) throw const LeanError('Enter your company name.');
     _checkNewAccount(name, login, password);
     final c = Company(id: _id(), name: companyName.trim(), code: _newCode(), currency: currency);
-    final p = _newPerson(c.id, name, login, password,
-        role: Role.owner, status: MemberStatus.active, team: c.teams.first);
+    final p = _newPerson(
+      c.id,
+      name,
+      login,
+      password,
+      role: Role.owner,
+      status: MemberStatus.active,
+      team: c.teams.first,
+    );
     _companies.add(c);
     _people.add(p);
     _meId = p.id;
@@ -192,17 +249,22 @@ class LeanStore extends ChangeNotifier {
   }) async {
     final c = findCompany(code);
     _checkNewAccount(name, login, password);
-    final p = _newPerson(c.id, name, login, password,
-        role: Role.employee, status: MemberStatus.pending, team: team);
+    final p = _newPerson(
+      c.id,
+      name,
+      login,
+      password,
+      role: Role.employee,
+      status: MemberStatus.pending,
+      team: team,
+    );
     _people.add(p);
     _meId = p.id;
     await _save();
   }
 
   Future<void> signIn(String login, String password) async {
-    final p = _people
-        .where((p) => p.login == _clean(login) && p.hash.isNotEmpty)
-        .firstOrNull;
+    final p = _people.where((p) => p.login == _clean(login) && p.hash.isNotEmpty).firstOrNull;
     if (p == null || hashPassword(password, p.salt) != p.hash) {
       throw const LeanError('That username and password do not match.');
     }
@@ -266,17 +328,19 @@ class LeanStore extends ChangeNotifier {
   // ---- Demo company ----
 
   Future<void> openDemo({bool reset = false}) async {
-    if (reset || !_companies.any((c) => c.id == demoCompanyId)) {
-      await _wipe(demoCompanyId);
-      final d = buildDemo(demoCompanyId, now());
-      _companies.add(d.company);
-      _people.addAll(d.people);
-      _ideas.addAll(d.ideas);
-      _points.addAll(d.points);
-      _thanks.addAll(d.thanks);
-    }
+    if (reset || !_companies.any((c) => c.id == demoCompanyId)) await _seedDemo();
     _meId = demoManagerId;
     await _save();
+  }
+
+  Future<void> _seedDemo() async {
+    await _wipe(demoCompanyId);
+    final d = buildDemo(demoCompanyId, now());
+    _companies.add(d.company);
+    _people.addAll(d.people);
+    _ideas.addAll(d.ideas);
+    _points.addAll(d.points);
+    _thanks.addAll(d.thanks);
   }
 
   Future<void> demoViewAs(String personId) async {
@@ -405,11 +469,14 @@ class LeanStore extends ChangeNotifier {
     _active();
     _need(toId != _meId && person(toId)?.status == MemberStatus.active);
     if (message.trim().isEmpty) throw const LeanError('Say what you are thanking them for.');
-    final today = _thanks.any((t) =>
-        t.fromId == _meId && t.toId == toId && now().difference(t.at) < const Duration(days: 1));
+    final today = _thanks.any(
+      (t) =>
+          t.fromId == _meId && t.toId == toId && now().difference(t.at) < const Duration(days: 1),
+    );
     if (today) throw const LeanError('You already thanked them today. Try again tomorrow.');
-    _thanks.add(Thanks(
-        companyId: company.id, fromId: _meId!, toId: toId, message: message.trim(), at: now()));
+    _thanks.add(
+      Thanks(companyId: company.id, fromId: _meId!, toId: toId, message: message.trim(), at: now()),
+    );
     _award(toId, Points.thanked, 'A colleague thanked you');
     await _save();
   }
@@ -459,6 +526,7 @@ class LeanStore extends ChangeNotifier {
       company.hourlyRate = hourlyRate;
     }
     if (monthlyGoal != null && monthlyGoal > 0) company.monthlyGoal = monthlyGoal;
+    company.settingsChecked = true;
     await _save();
   }
 
@@ -487,16 +555,20 @@ class LeanStore extends ChangeNotifier {
 
   void _award(String personId, int points, String reason, [String? ideaId]) {
     if (person(personId)?.status != MemberStatus.active) return;
-    _points.add(PointEvent(
+    _points.add(
+      PointEvent(
         companyId: company.id,
         personId: personId,
         points: points,
         reason: reason,
         at: now(),
-        ideaId: ideaId));
+        ideaId: ideaId,
+      ),
+    );
   }
 
-  String _id() => List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  String _id() =>
+      List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 
   /// Eight characters with no look-alikes such as 0/O or 1/I.
   String _newCode() {
@@ -520,6 +592,10 @@ class LeanStore extends ChangeNotifier {
     _points.addAll([for (final x in j['points']) PointEvent.fromJson(x)]);
     _thanks.addAll([for (final x in j['thanks']) Thanks.fromJson(x)]);
     _meId = j['me'];
+    if (j['demoVersion'] != demoVersion && _companies.any((c) => c.id == demoCompanyId)) {
+      await _seedDemo();
+      await _save();
+    }
     notifyListeners();
   }
 
@@ -535,9 +611,22 @@ class LeanStore extends ChangeNotifier {
         'points': _points,
         'thanks': _thanks,
         'me': _meId,
+        'demoVersion': demoVersion,
       }),
     );
   }
+}
+
+enum TaskKind { work, reply, chase, join, saving, invite, firstIdea, settings }
+
+/// One thing the signed-in person should do next.
+class Task {
+  const Task(this.kind, {this.idea, this.person, this.late = false, required this.sortBy});
+  final TaskKind kind;
+  final Idea? idea;
+  final Person? person;
+  final bool late;
+  final DateTime sortBy;
 }
 
 /// Gives every screen the store and rebuilds it when something changes.

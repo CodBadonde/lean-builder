@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../metrics.dart';
 import '../models.dart';
 import '../rules.dart';
 import '../store.dart';
@@ -31,8 +32,30 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
     final i = store.idea(widget.ideaId);
     final currency = store.company.currency;
     final backed = i.backers.contains(store.me!.id);
+    final actions = _actions(context, store, i);
+    final late = isOverdue(i, store.now()) || isReplyLate(i, store.now());
     return Scaffold(
-      appBar: AppBar(title: StatusTag(i.status)),
+      appBar: AppBar(title: StatusTag(i.status, late: late)),
+      // What to do next stays in reach however long the page is.
+      bottomNavigationBar: actions.isEmpty
+          ? null
+          : Material(
+              color: Colors.white,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      for (final (n, a) in actions.indexed) ...[
+                        if (n > 0) const SizedBox(width: 10),
+                        Expanded(child: a),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -61,7 +84,11 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
               Text(i.fix, style: text.bodyLarge),
             ],
             const SizedBox(height: 16),
-            Panel(child: _Journey(i)),
+            Panel(
+              child: Column(
+                children: [IdeaTrack(i.status), const SizedBox(height: 12), _Journey(i)],
+              ),
+            ),
             if (i.savingKind != SavingKind.none) ...[
               const SizedBox(height: 10),
               Panel(
@@ -81,9 +108,11 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            ..._actions(context, store, i),
-            SectionTitle('Comments', action: backed ? 'Backed' : 'Back this idea',
-                onAction: () => attempt(context, () => store.toggleBacking(i))),
+            SectionTitle(
+              'Comments',
+              action: backed ? 'Backed' : 'Back this idea',
+              onAction: () => attempt(context, () => store.toggleBacking(i)),
+            ),
             if (i.backers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -104,8 +133,10 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
                       children: [
                         Text(c.text),
                         const SizedBox(height: 4),
-                        Text('${store.displayName(c.personId)} · ${ago(c.at, store.now())}',
-                            style: text.bodySmall),
+                        Text(
+                          '${store.displayName(c.personId)} · ${ago(c.at, store.now())}',
+                          style: text.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -139,19 +170,15 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
 
   List<Widget> _actions(BuildContext context, LeanStore store, Idea i) {
     final manages = store.me!.role.canManage;
-    const gap = SizedBox(height: 10);
     if (i.status == IdeaStatus.submitted && manages) {
       return [
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 54)),
-          onPressed: () => openSheet<void>(context, 'Approve this idea', (_) => [_ApproveForm(i)]),
-          child: const Text('Approve'),
-        ),
-        gap,
         OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 54)),
           onPressed: () => openSheet<void>(context, 'Not this time', (_) => [_DeclineForm(i)]),
           child: const Text('Not this time'),
+        ),
+        FilledButton(
+          onPressed: () => openSheet<void>(context, 'Approve this idea', (_) => [_ApproveForm(i)]),
+          child: const Text('Approve'),
         ),
       ];
     }
@@ -160,14 +187,11 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
       return [
         if (i.status == IdeaStatus.approved) ...[
           OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 54)),
             onPressed: () => attempt(context, () => store.start(i)),
             child: const Text('Start work'),
           ),
-          gap,
         ],
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 54)),
           onPressed: () => openSheet<void>(context, 'Mark as done', (_) => [_FinishForm(i)]),
           child: const Text('Mark as done'),
         ),
@@ -179,7 +203,6 @@ class _IdeaDetailScreenState extends State<IdeaDetailScreen> {
         manages) {
       return [
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 54)),
           onPressed: () => openSheet<void>(context, 'Check the saving', (_) => [_SavingForm(i)]),
           child: const Text('Check the saving'),
         ),
@@ -215,13 +238,17 @@ class _Journey extends StatelessWidget {
           ('Approved', true, AppColors.green),
         if (i.status == IdeaStatus.approved || i.status == IdeaStatus.inProgress)
           (
-            '${i.status == IdeaStatus.inProgress ? '$who working on it' : 'With $who to start'}'
+            '${i.status == IdeaStatus.inProgress ? '$who ${who == 'You' ? 'are' : 'is'} working on it' : 'With ${who == 'You' ? 'you' : who} to start'}'
                 '${i.due == null ? '' : ', ${late ? 'was due' : 'due'} ${shortDate(i.due!)}'}',
             i.status == IdeaStatus.inProgress,
             late ? AppColors.red : AppColors.amber,
           ),
         if (i.status == IdeaStatus.done)
-          ('Finished by $who on ${shortDate(i.doneAt!)}', true, AppColors.doneGreen),
+          (
+            'Finished by ${who == 'You' ? 'you' : who} on ${shortDate(i.doneAt!)}',
+            true,
+            AppColors.doneGreen,
+          ),
       ],
     ];
     return Column(
@@ -232,8 +259,11 @@ class _Journey extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(s.$2 ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: s.$3, size: 22),
+                Icon(
+                  s.$2 ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: s.$3,
+                  size: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(s.$1, style: Theme.of(context).textTheme.bodyLarge)),
               ],
@@ -297,7 +327,7 @@ class _ApproveFormState extends State<_ApproveForm> {
             context,
             () => store.approve(widget.idea, assigneeId: _who!, due: _due),
             'Approved. ${store.person(widget.idea.authorId)?.firstName ?? 'They'} earned '
-                '${Points.ideaApproved} points.',
+            '${Points.ideaApproved} points.',
           ),
         ),
       ],
@@ -369,14 +399,17 @@ class _FinishFormState extends State<_FinishForm> {
         onChanged: (p) => setState(() => _photo = p),
       ),
       const SizedBox(height: 16),
-      ActionButton(
-        'Mark as done',
-        () => _closeAfter(
+      ActionButton('Mark as done', () async {
+        final ok = await celebrate(
           context,
           () => Lean.of(context).finish(widget.idea, photo: _photo),
-          'Done. Points are on their way to everyone who made it happen.',
-        ),
-      ),
+          title: 'That is one less thing slowing us down',
+          body:
+              '${Points.ideaFinishedAuthor} points to the person who spotted it and '
+              '${Points.ideaFinishedDoer} to the person who fixed it.',
+        );
+        if (ok && context.mounted) Navigator.pop(context);
+      }),
     ],
   );
 }
@@ -411,14 +444,19 @@ class _SavingFormState extends State<_SavingForm> {
           ),
         ),
         const SizedBox(height: 16),
-        ActionButton(
-          'Confirm saving',
-          () => _closeAfter(context, () async {
-            final v = parseNumber(_amount.text);
-            if (v == null) throw const LeanError('Enter an amount, such as 1200.');
-            await store.confirmSaving(widget.idea, v);
-          }, 'Saving confirmed and added to the total.'),
-        ),
+        ActionButton('Confirm saving', () async {
+          final v = parseNumber(_amount.text);
+          final ok = await celebrate(
+            context,
+            () async {
+              if (v == null) throw const LeanError('Enter an amount, such as 1200.');
+              await store.confirmSaving(widget.idea, v);
+            },
+            title: '${money(v ?? 0, store.company.currency)} saved',
+            body: 'Checked and added to what you have all saved together.',
+          );
+          if (ok && context.mounted) Navigator.pop(context);
+        }),
       ],
     );
   }

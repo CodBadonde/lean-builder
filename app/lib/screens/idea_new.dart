@@ -22,6 +22,7 @@ class _NewIdeaScreenState extends State<NewIdeaScreen> {
   Uint8List? _photo;
   Waste? _waste;
   SavingKind _kind = SavingKind.none;
+  int _step = 0;
 
   @override
   void dispose() {
@@ -53,145 +54,212 @@ class _NewIdeaScreenState extends State<NewIdeaScreen> {
     onChanged: (_) => setState(() {}),
   );
 
+  void _go(int step) {
+    FocusScope.of(context).unfocus();
+    setState(() => _step = step);
+  }
+
+  Future<void> _share(LeanStore store) async {
+    final ok = await celebrate(
+      context,
+      () => store.shareIdea(
+        problem: _problem.text,
+        fix: _fix.text,
+        waste: _waste!,
+        savingKind: _kind,
+        estimate: _estimate(store),
+        photo: _photo,
+      ),
+      title: 'Idea shared',
+      body:
+          'You earned ${Points.ideaShared} points. A manager will reply, and you can follow it '
+          'on your To do screen.',
+    );
+    if (ok && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = Lean.of(context);
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _go(_step - 1);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text('Step ${_step + 1} of 3')),
+        // Rises with the keyboard, so Next is always in reach.
+        bottomNavigationBar: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: Material(
+            color: Colors.white,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: switch (_step) {
+                  0 => ActionButton('Next', () async {
+                    if (await attempt(context, () async {
+                      if (_problem.text.trim().isEmpty) {
+                        throw const LeanError('Say what is wrong first.');
+                      }
+                    })) {
+                      _go(1);
+                    }
+                  }),
+                  1 => ActionButton('Next', () async {
+                    if (await attempt(context, () async {
+                      if (_waste == null) throw const LeanError('Pick what is being wasted.');
+                    })) {
+                      _go(2);
+                    }
+                  }),
+                  _ => ActionButton('Share idea', () => _share(store)),
+                },
+              ),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TapeBar(value: (_step + 1) / 3, label: 'Progress', height: 12),
+              ),
+              Expanded(
+                child: ListView(
+                  key: ValueKey(_step),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  children: switch (_step) {
+                    0 => _whatIsWrong(),
+                    1 => _whatIsWasted(),
+                    _ => _howToFix(store),
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _question(String q) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Text(q, style: Theme.of(context).textTheme.headlineLarge),
+  );
+
+  List<Widget> _whatIsWrong() => [
+    _question('What is wrong?'),
+    TextField(
+      controller: _problem,
+      minLines: 4,
+      maxLines: 6,
+      maxLength: 500,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(
+        hintText: 'We walk to the far store for bolts ten times a shift',
+        counterText: '',
+      ),
+    ),
+    const SizedBox(height: 14),
+    PhotoField(label: 'Take a photo', photo: _photo, onChanged: (p) => setState(() => _photo = p)),
+  ];
+
+  List<Widget> _whatIsWasted() => [
+    _question('What is being wasted?'),
+    LayoutBuilder(
+      builder: (_, box) => Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final w in Waste.values)
+            SizedBox(
+              width: (box.maxWidth - 10) / 2,
+              child: _WasteTile(
+                waste: w,
+                selected: _waste == w,
+                onTap: () => setState(() => _waste = w),
+              ),
+            ),
+        ],
+      ),
+    ),
+  ];
+
+  List<Widget> _howToFix(LeanStore store) {
     final text = Theme.of(context).textTheme;
     final currency = store.company.currency;
     final estimate = _estimate(store);
-    const gap = SizedBox(height: 16);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Share an idea')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            TextField(
-              controller: _problem,
-              minLines: 2,
-              maxLines: 5,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'What is wrong?',
-                hintText: 'We walk to the far store for bolts ten times a shift',
-              ),
-            ),
-            PhotoField(
-              label: 'Take a photo',
-              photo: _photo,
-              onChanged: (p) => setState(() => _photo = p),
-            ),
-            gap,
-            TextField(
-              controller: _fix,
-              minLines: 2,
-              maxLines: 5,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'How could we fix it?',
-                helperText: 'Not sure? Leave it blank and the team can help.',
-              ),
-            ),
-            const SectionTitle('What is being wasted?'),
-            LayoutBuilder(
-              builder: (_, box) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final w in Waste.values)
-                    SizedBox(
-                      width: (box.maxWidth - 8) / 2,
-                      child: _WasteTile(
-                        waste: w,
-                        selected: _waste == w,
-                        onTap: () => setState(() => _waste = w),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SectionTitle('What could it save?'),
-            DropdownButtonFormField<SavingKind>(
-              initialValue: _kind,
-              isExpanded: true,
-              decoration: InputDecoration(helperText: _kind.hint),
-              items: [
-                for (final k in SavingKind.values)
-                  DropdownMenuItem(
-                    value: k,
-                    child: Text(k.label),
-                  ),
-              ],
-              onChanged: (k) => setState(() {
-                _kind = k!;
+    const gap = SizedBox(height: 14);
+    return [
+      _question('How could we fix it?'),
+      TextField(
+        controller: _fix,
+        minLines: 3,
+        maxLines: 6,
+        maxLength: 500,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          hintText: 'Not sure? Leave this blank and the team can help.',
+          counterText: '',
+        ),
+      ),
+      const SectionTitle('Would it save money?'),
+      const Text('A rough guess is fine, or skip this.'),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final k in SavingKind.values)
+            ChoiceChip(
+              label: Text(k.label),
+              selected: _kind == k,
+              showCheckmark: false,
+              onSelected: (_) => setState(() {
+                _kind = k;
                 _a.clear();
                 _b.clear();
               }),
             ),
-            if (_kind == SavingKind.time) ...[
-              gap,
-              Row(
-                children: [
-                  Expanded(child: _number(_a, 'Minutes each time')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _number(_b, 'Times a week')),
-                ],
-              ),
-            ],
-            if (_kind == SavingKind.material) ...[
-              gap,
-              _number(_a, 'Cost saved each week', prefix: currency),
-            ],
-            if (_kind == SavingKind.oneOff) ...[
-              gap,
-              _number(_a, 'Cost avoided', prefix: currency),
-            ],
-            if (estimate > 0) ...[
-              gap,
-              Panel(
-                color: AppColors.greenTint,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('About ${money(estimate, currency)} in the first year',
-                        style: text.titleLarge),
-                    if (_kind == SavingKind.time)
-                      Text(
-                        'Based on ${money(store.company.hourlyRate, currency)} an hour and '
-                        '$workingWeeksPerYear working weeks. A manager checks the real figure later.',
-                      )
-                    else
-                      const Text('A rough guess is fine. A manager checks the real figure later.'),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 28),
-            ActionButton('Share idea', () async {
-              if (_waste == null) {
-                await attempt(context, () async => throw const LeanError('Pick what is being wasted.'));
-                return;
-              }
-              final ok = await attempt(
-                context,
-                () => store.shareIdea(
-                  problem: _problem.text,
-                  fix: _fix.text,
-                  waste: _waste!,
-                  savingKind: _kind,
-                  estimate: estimate,
-                  photo: _photo,
-                ),
-                done: 'Idea shared. You earned ${Points.ideaShared} points.',
-              );
-              if (ok && context.mounted) Navigator.pop(context);
-            }),
+        ],
+      ),
+      if (_kind == SavingKind.time) ...[
+        gap,
+        Row(
+          children: [
+            Expanded(child: _number(_a, 'Minutes each time')),
+            const SizedBox(width: 10),
+            Expanded(child: _number(_b, 'Times a week')),
           ],
         ),
-      ),
-    );
+      ],
+      if (_kind == SavingKind.material) ...[
+        gap,
+        _number(_a, 'Cost saved each week', prefix: currency),
+      ],
+      if (_kind == SavingKind.oneOff) ...[gap, _number(_a, 'Cost avoided', prefix: currency)],
+      if (estimate > 0) ...[
+        gap,
+        Panel(
+          color: AppColors.greenTint,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('About ${money(estimate, currency)} in the first year', style: text.titleLarge),
+              Text(
+                _kind == SavingKind.time
+                    ? 'Based on ${money(store.company.hourlyRate, currency)} an hour and '
+                          '$workingWeeksPerYear working weeks. A manager checks the real figure later.'
+                    : 'A manager checks the real figure later.',
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
   }
 }
 

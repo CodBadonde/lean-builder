@@ -33,8 +33,9 @@ flutter run -d chrome  # quick preview; photos are not kept
 flutter build apk --release
 ```
 
-The result is `app/build/app/outputs/flutter-apk/app-release.apk`. Raise
-`version` in `app/pubspec.yaml` each time you give Conor a new one.
+The result is `app/build/app/outputs/flutter-apk/app-release.apk`. Put
+a copy on the `downloads` branch, which holds only installable files, and give
+Conor the `github.com/.../raw/downloads/...` link. Raise `version` in `app/pubspec.yaml` each time you give Conor a new one.
 
 Android only installs an update over an existing copy when both are signed with
 the same key. The test key is kept outside the repository, in the original
@@ -48,6 +49,7 @@ erases its data.
 | --- | --- |
 | `app/lib/models.dart` | Company, person, idea, points, thank-yous |
 | `app/lib/rules.dart` | Points, levels, badges, savings sums, engagement score |
+| `app/lib/metrics.dart` | Figures for the Results screen |
 | `app/lib/store.dart` | All data access and every permission check |
 | `app/lib/demo_data.dart` | The invented demo company |
 | `app/lib/screens/` | One file for each screen |

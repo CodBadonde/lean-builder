@@ -63,8 +63,11 @@ class CompanyScreen extends StatelessWidget {
                       ),
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: Colors.white),
-                        onPressed: () => attempt(context, store.newJoinCode,
-                            done: 'New code made. The old one has stopped working.'),
+                        onPressed: () => attempt(
+                          context,
+                          store.newJoinCode,
+                          done: 'New code made. The old one has stopped working.',
+                        ),
                         icon: const Icon(Icons.refresh),
                         label: const Text('Make a new code'),
                       ),
@@ -89,16 +92,22 @@ class CompanyScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: FilledButton(
-                                onPressed: () => attempt(context, () => store.approvePerson(p),
-                                    done: '${p.firstName} can now use the app.'),
+                                onPressed: () => attempt(
+                                  context,
+                                  () => store.approvePerson(p),
+                                  done: '${p.firstName} can now use the app.',
+                                ),
                                 child: const Text('Approve'),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlinedButton(
-                                onPressed: () => attempt(context, () => store.removePerson(p),
-                                    done: 'Request turned down.'),
+                                onPressed: () => attempt(
+                                  context,
+                                  () => store.removePerson(p),
+                                  done: 'Request turned down.',
+                                ),
                                 child: const Text('Turn down'),
                               ),
                             ),
@@ -161,39 +170,43 @@ class CompanyScreen extends StatelessWidget {
 
   void _personSheet(BuildContext context, Person p) {
     final store = Lean.of(context);
-    openSheet<void>(context, p.name, (sheet) => [
-      if (store.me!.role == Role.owner)
-        for (final r in Role.values)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(r.label),
-            subtitle: Text(switch (r) {
-              Role.owner => 'Everything, including roles and deleting the company',
-              Role.manager => 'Reply to ideas, check savings, approve people',
-              Role.employee => 'Share ideas, comment, finish work given to them',
-            }),
-            trailing: p.role == r ? const Icon(Icons.check) : null,
-            onTap: () {
+    openSheet<void>(
+      context,
+      p.name,
+      (sheet) => [
+        if (store.me!.role == Role.owner)
+          for (final r in Role.values)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(r.label),
+              subtitle: Text(switch (r) {
+                Role.owner => 'Everything, including roles and deleting the company',
+                Role.manager => 'Reply to ideas, check savings, approve people',
+                Role.employee => 'Share ideas, comment, finish work given to them',
+              }),
+              trailing: p.role == r ? const Icon(Icons.check) : null,
+              onTap: () {
+                Navigator.pop(sheet);
+                attempt(context, () => store.setRole(p, r));
+              },
+            ),
+        if (p.role != Role.owner)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.red),
+            onPressed: () async {
               Navigator.pop(sheet);
-              attempt(context, () => store.setRole(p, r));
+              final yes = await confirm(
+                context,
+                'Remove ${p.name}?',
+                'They lose access straight away and their details are erased. Their ideas stay.',
+                'Remove',
+              );
+              if (yes && context.mounted) await attempt(context, () => store.removePerson(p));
             },
+            child: const Text('Remove from company'),
           ),
-      if (p.role != Role.owner)
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: AppColors.red),
-          onPressed: () async {
-            Navigator.pop(sheet);
-            final yes = await confirm(
-              context,
-              'Remove ${p.name}?',
-              'They lose access straight away and their details are erased. Their ideas stay.',
-              'Remove',
-            );
-            if (yes && context.mounted) await attempt(context, () => store.removePerson(p));
-          },
-          child: const Text('Remove from company'),
-        ),
-    ]);
+      ],
+    );
   }
 
   void _addTeam(BuildContext context) =>

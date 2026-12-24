@@ -124,10 +124,8 @@ class _FormPage extends StatelessWidget {
 class _TestNote extends StatelessWidget {
   const _TestNote();
   @override
-  Widget build(BuildContext context) => const Panel(
-    color: AppColors.tapeTint,
-    child: Text(_testNote),
-  );
+  Widget build(BuildContext context) =>
+      const Panel(color: AppColors.tapeTint, child: Text(_testNote));
 }
 
 class _Field extends StatelessWidget {
@@ -187,8 +185,7 @@ class _PasswordFieldState extends State<_PasswordField> {
   );
 }
 
-void _backToStart(BuildContext context) =>
-    Navigator.of(context).popUntil((r) => r.isFirst);
+void _backToStart(BuildContext context) => Navigator.of(context).popUntil((r) => r.isFirst);
 
 class CreateCompanyScreen extends StatefulWidget {
   const CreateCompanyScreen({super.key});
@@ -228,8 +225,12 @@ class _CreateCompanyScreenState extends State<CreateCompanyScreen> {
         onSelectionChanged: (s) => setState(() => _currency = s.first),
       ),
       _Field(_name, 'Your name', caps: TextCapitalization.words, hints: const [AutofillHints.name]),
-      _Field(_login, 'Email or username', hints: const [AutofillHints.username],
-          keyboard: TextInputType.emailAddress),
+      _Field(
+        _login,
+        'Email or username',
+        hints: const [AutofillHints.username],
+        keyboard: TextInputType.emailAddress,
+      ),
       _PasswordField(_password, isNew: true),
       ActionButton('Create company', () async {
         final ok = await attempt(
@@ -278,8 +279,12 @@ class _JoinScreenState extends State<JoinScreen> {
       return _FormPage(
         title: 'Join your company',
         children: [
-          _Field(_code, 'Company code',
-              helper: 'Your manager can find it under Company.', caps: TextCapitalization.characters),
+          _Field(
+            _code,
+            'Company code',
+            helper: 'Your manager can find it under Company.',
+            caps: TextCapitalization.characters,
+          ),
           ActionButton('Find my company', () async {
             await attempt(context, () async {
               final c = store.findCompany(_code.text);
@@ -301,17 +306,25 @@ class _JoinScreenState extends State<JoinScreen> {
     return _FormPage(
       title: 'Join ${company.name}',
       children: [
-        _Field(_name, 'Your name', caps: TextCapitalization.words, hints: const [AutofillHints.name]),
+        _Field(
+          _name,
+          'Your name',
+          caps: TextCapitalization.words,
+          hints: const [AutofillHints.name],
+        ),
         DropdownButtonFormField<String>(
           initialValue: _team,
           decoration: const InputDecoration(labelText: 'Your team'),
           items: [for (final t in company.teams) DropdownMenuItem(value: t, child: Text(t))],
           onChanged: (t) => setState(() => _team = t),
         ),
-        _Field(_login, 'Email or username',
-            helper: 'No email? Pick any username you will remember.',
-            hints: const [AutofillHints.username],
-            keyboard: TextInputType.emailAddress),
+        _Field(
+          _login,
+          'Email or username',
+          helper: 'No email? Pick any username you will remember.',
+          hints: const [AutofillHints.username],
+          keyboard: TextInputType.emailAddress,
+        ),
         _PasswordField(_password, isNew: true),
         ActionButton('Ask to join', () async {
           final ok = await attempt(
@@ -352,8 +365,12 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) => _FormPage(
     title: 'Sign in',
     children: [
-      _Field(_login, 'Email or username', hints: const [AutofillHints.username],
-          keyboard: TextInputType.emailAddress),
+      _Field(
+        _login,
+        'Email or username',
+        hints: const [AutofillHints.username],
+        keyboard: TextInputType.emailAddress,
+      ),
       _PasswordField(_password),
       ActionButton('Sign in', () async {
         final ok = await attempt(

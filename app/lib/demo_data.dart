@@ -106,48 +106,196 @@ DemoData buildDemo(String companyId, DateTime now) {
     }
   }
 
-  idea('tom', 'We walk to the far store for M8 bolts about ten times a shift',
-      'Keep a two-bin rack of M8 bolts next to press 3', Waste.motion, 64,
-      kind: SavingKind.time, estimate: 1725, confirmed: 1540,
-      status: IdeaStatus.done, replied: 62, done: 41, doer: 'tom',
-      comments: [('kasia', 'Same problem at press 4, can we do both?', 61)],
-      backers: ['kasia', 'dev', 'ruth']);
-  idea('kasia', 'First parts after a die change are scrapped while we find the right settings',
-      'Tape a settings card for each die onto its storage rack', Waste.defects, 48,
-      kind: SavingKind.material, estimate: 4140, confirmed: 3680,
-      status: IdeaStatus.done, replied: 46, done: 24, doer: 'kasia',
-      comments: [('priya', 'Scrap log shows six fewer blanks a week since this went in.', 20)],
-      backers: ['tom', 'helen', 'leo']);
-  idea('dev', 'Forklift waits because empty pallets block bay 2',
-      'Paint a marked lane for empties by the back door', Waste.waiting, 30,
-      kind: SavingKind.time, estimate: 2300, confirmed: 2300,
-      status: IdeaStatus.done, replied: 28, done: 9, doer: 'ruth',
-      backers: ['ruth', 'tom']);
-  idea('leo', 'Job cards are typed in twice, once in the spreadsheet and once in accounts',
-      'Import the spreadsheet into accounts every Friday', Waste.overprocessing, 21,
-      kind: SavingKind.time, estimate: 1380,
-      status: IdeaStatus.done, replied: 19, done: 2, doer: 'leo');
-  idea('ruth', 'Air line by the packing bench hisses all day',
-      'Replace the coupling and check the other lines', Waste.defects, 14,
-      kind: SavingKind.material, estimate: 920,
-      status: IdeaStatus.inProgress, replied: 12, dueIn: 4, doer: 'dev',
-      backers: ['dev', 'tom', 'leo']);
-  idea('tom', 'Nobody on nights knows how to reset the shrink wrapper',
-      'Kasia films a two minute how-to and we stick a QR code on the machine', Waste.skills, 11,
-      status: IdeaStatus.approved, replied: 9, dueIn: 10, doer: 'kasia',
-      backers: ['kasia']);
-  idea('dev', 'Buy a second forklift so we never wait',
-      'Lease one alongside the current truck', Waste.waiting, 18,
-      kind: SavingKind.time, estimate: 3000,
-      status: IdeaStatus.declined, replied: 16,
-      reason: 'The lease costs more than the waiting time. The marked lane fixed most of it, '
-          'so let us look again if queues come back.');
-  idea('kasia', 'Offcuts of 3 mm sheet pile up behind the guillotine',
-      'Sort them by size so we use them for brackets', Waste.inventory, 6,
-      kind: SavingKind.material, estimate: 1610, backers: ['tom', 'dev']);
-  idea('ruth', 'Labels run out mid-shift and packing stops',
-      'Mark a reorder line on the label shelf', Waste.waiting, 2,
-      kind: SavingKind.time, estimate: 690);
+  // Older wins, so the charts have a history to show.
+  idea(
+    'kasia',
+    'Hunting for the right spanner at every changeover',
+    'Shadow board by each press',
+    Waste.motion,
+    172,
+    kind: SavingKind.time,
+    estimate: 1035,
+    confirmed: 980,
+    status: IdeaStatus.done,
+    replied: 167,
+    done: 149,
+    doer: 'tom',
+  );
+  idea(
+    'dev',
+    'Cartons bought in fives cost more than a pallet load',
+    'Order a pallet each quarter',
+    Waste.inventory,
+    151,
+    kind: SavingKind.material,
+    estimate: 1500,
+    confirmed: 1420,
+    status: IdeaStatus.done,
+    replied: 146,
+    done: 121,
+    doer: 'leo',
+  );
+  idea(
+    'tom',
+    'Drawings are reprinted because old versions get mixed in',
+    'One folder of current drawings at the cell',
+    Waste.defects,
+    128,
+    kind: SavingKind.time,
+    estimate: 700,
+    confirmed: 1150,
+    status: IdeaStatus.done,
+    replied: 121,
+    done: 92,
+    doer: 'tom',
+  );
+  idea(
+    'ruth',
+    'Picking route doubles back past the racking twice',
+    'Renumber the bays in walking order',
+    Waste.transport,
+    104,
+    kind: SavingKind.time,
+    estimate: 1900,
+    confirmed: 1760,
+    status: IdeaStatus.done,
+    replied: 99,
+    done: 70,
+    doer: 'dev',
+  );
+  idea(
+    'tom',
+    'We walk to the far store for M8 bolts about ten times a shift',
+    'Keep a two-bin rack of M8 bolts next to press 3',
+    Waste.motion,
+    64,
+    kind: SavingKind.time,
+    estimate: 1725,
+    confirmed: 1540,
+    status: IdeaStatus.done,
+    replied: 62,
+    done: 41,
+    doer: 'tom',
+    comments: [('kasia', 'Same problem at press 4, can we do both?', 61)],
+    backers: ['kasia', 'dev', 'ruth'],
+  );
+  idea(
+    'kasia',
+    'First parts after a die change are scrapped while we find the right settings',
+    'Tape a settings card for each die onto its storage rack',
+    Waste.defects,
+    48,
+    kind: SavingKind.material,
+    estimate: 4140,
+    confirmed: 3680,
+    status: IdeaStatus.done,
+    replied: 46,
+    done: 24,
+    doer: 'kasia',
+    comments: [('priya', 'Scrap log shows six fewer blanks a week since this went in.', 20)],
+    backers: ['tom', 'helen', 'leo'],
+  );
+  idea(
+    'dev',
+    'Forklift waits because empty pallets block bay 2',
+    'Paint a marked lane for empties by the back door',
+    Waste.waiting,
+    30,
+    kind: SavingKind.time,
+    estimate: 2300,
+    confirmed: 2300,
+    status: IdeaStatus.done,
+    replied: 28,
+    done: 9,
+    doer: 'ruth',
+    backers: ['ruth', 'tom'],
+  );
+  idea(
+    'leo',
+    'Job cards are typed in twice, once in the spreadsheet and once in accounts',
+    'Import the spreadsheet into accounts every Friday',
+    Waste.overprocessing,
+    21,
+    kind: SavingKind.time,
+    estimate: 1380,
+    status: IdeaStatus.done,
+    replied: 19,
+    done: 2,
+    doer: 'leo',
+  );
+  idea(
+    'ruth',
+    'Air line by the packing bench hisses all day',
+    'Replace the coupling and check the other lines',
+    Waste.defects,
+    14,
+    kind: SavingKind.material,
+    estimate: 920,
+    status: IdeaStatus.inProgress,
+    replied: 12,
+    dueIn: -2,
+    doer: 'dev',
+    backers: ['dev', 'tom', 'leo'],
+  );
+  idea(
+    'tom',
+    'Nobody on nights knows how to reset the shrink wrapper',
+    'Kasia films a two minute how-to and we stick a QR code on the machine',
+    Waste.skills,
+    11,
+    status: IdeaStatus.approved,
+    replied: 9,
+    dueIn: 10,
+    doer: 'kasia',
+    backers: ['kasia'],
+  );
+  idea(
+    'dev',
+    'Buy a second forklift so we never wait',
+    'Lease one alongside the current truck',
+    Waste.waiting,
+    18,
+    kind: SavingKind.time,
+    estimate: 3000,
+    status: IdeaStatus.declined,
+    replied: 16,
+    reason:
+        'The lease costs more than the waiting time. The marked lane fixed most of it, '
+        'so let us look again if queues come back.',
+  );
+  idea(
+    'kasia',
+    'Offcuts of 3 mm sheet pile up behind the guillotine',
+    'Sort them by size so we use them for brackets',
+    Waste.inventory,
+    9,
+    kind: SavingKind.material,
+    estimate: 1610,
+    backers: ['tom', 'dev'],
+  );
+  idea(
+    'leo',
+    'The Monday order meeting runs an hour with ten people in it',
+    'Ten minutes standing at the board instead',
+    Waste.waiting,
+    7,
+    kind: SavingKind.time,
+    estimate: 2760,
+    status: IdeaStatus.approved,
+    replied: 5,
+    dueIn: 3,
+    doer: 'priya',
+    backers: ['helen', 'kasia'],
+  );
+  idea(
+    'ruth',
+    'Labels run out mid-shift and packing stops',
+    'Mark a reorder line on the label shelf',
+    Waste.waiting,
+    2,
+    kind: SavingKind.time,
+    estimate: 690,
+  );
 
   Thanks thank(String from, String to, String message, int ago) => Thanks(
     companyId: companyId,
@@ -162,12 +310,15 @@ DemoData buildDemo(String companyId, DateTime now) {
     thank('priya', 'tom', 'Showing Sam round the press line', 1),
   ];
   for (final t in thanks) {
-    points.add(PointEvent(
+    points.add(
+      PointEvent(
         companyId: companyId,
         personId: t.toId,
         points: Points.thanked,
         reason: 'A colleague thanked you',
-        at: t.at));
+        at: t.at,
+      ),
+    );
   }
   points.sort((a, b) => a.at.compareTo(b.at));
 
@@ -177,6 +328,7 @@ DemoData buildDemo(String companyId, DateTime now) {
       name: 'Marsh Metalworks (demo)',
       code: 'DEMO2345',
       monthlyGoal: 4,
+      settingsChecked: true,
     ),
     people: people,
     ideas: ideas,

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lean/metrics.dart';
 import 'package:lean/models.dart';
 import 'package:lean/rules.dart';
 import 'package:lean/store.dart';
@@ -182,6 +185,73 @@ void main() {
     expect(again.ideas.map((i) => i.toJson()), store.ideas.map((i) => i.toJson()));
     expect(again.confirmedSavings, store.confirmedSavings);
     expect(again.thanks, hasLength(3));
+  });
+
+  test('data from version 0.1.0 still opens, with the newer demo', () async {
+    await owner();
+    final prefs = await SharedPreferences.getInstance();
+    final old = jsonDecode(prefs.getString('lean_state_v1')!) as Map<String, dynamic>;
+    old.remove('demoVersion');
+    (old['companies'] as List).single.remove('settingsChecked');
+    await prefs.setString('lean_state_v1', jsonEncode(old));
+    final again = LeanStore(clock: () => time);
+    await again.load();
+    expect(again.company.name, 'Acme');
+    expect(again.company.settingsChecked, isFalse);
+  });
+
+  test('the to-do list shows each person their own work, late things first', () async {
+    await ownerAndEmployee();
+    final boss = store.me!;
+    await store.signIn('eddie', 'password2');
+    expect(store.tasks.map((t) => t.kind), [TaskKind.firstIdea]);
+    final i = await share();
+    expect(store.tasks, isEmpty);
+
+    time = time.add(const Duration(days: 8));
+    await store.signIn('boss', 'password1');
+    expect(store.tasks.first.kind, TaskKind.reply);
+    expect(store.tasks.first.late, isTrue);
+    final eddie = store.person(i.authorId)!;
+    await store.approve(i, assigneeId: eddie.id, due: time.add(const Duration(days: 1)));
+    expect(store.tasks.any((t) => t.idea == i), isFalse);
+
+    time = time.add(const Duration(days: 3));
+    expect(store.tasks.first.kind, TaskKind.chase);
+    await store.signIn('eddie', 'password2');
+    expect(store.tasks.single.kind, TaskKind.work);
+    expect(store.tasks.single.late, isTrue);
+    await store.finish(i);
+    expect(store.tasks, isEmpty);
+    await store.signIn(boss.login, 'password1');
+    expect(store.tasks.map((t) => t.kind), contains(TaskKind.saving));
+    expect(store.tasks.map((t) => t.kind), isNot(contains(TaskKind.chase)));
+  });
+
+  test('metrics count each period on its own', () async {
+    await owner();
+    final me = store.me!;
+    final i = await share();
+    time = time.add(const Duration(days: 2));
+    await store.approve(i, assigneeId: me.id);
+    time = time.add(const Duration(days: 28));
+    await store.finish(i);
+    await store.confirmSaving(i, 300);
+    final now = time;
+    final recent = store.stats(now.subtract(const Duration(days: 10)), now);
+    expect((recent.saved, recent.finished, recent.shared), (300.0, 1, 0));
+    expect(recent.replyDays, isNull);
+    final earlier = store.stats(
+      now.subtract(const Duration(days: 40)),
+      now.subtract(const Duration(days: 10)),
+    );
+    expect((earlier.saved, earlier.finished, earlier.shared), (0.0, 0, 1));
+    expect(earlier.replyDays, 2);
+    final months = savingsByMonth(store.ideas, now);
+    expect(months, hasLength(6));
+    expect(months.last.amount, 300);
+    expect(months.last.month, DateTime(2026, 7));
+    expect(savingsByMonth(store.ideas, DateTime(2027, 1, 31)).first.amount, 0);
   });
 
   test('savings and money', () {
